@@ -11,14 +11,14 @@ This branch is a standalone app. It shares nothing with `main`.
 
 | Interruption | What happens | How the app handles it |
 |---|---|---|
-| Deploy or scale-down | Cloud sends `SIGTERM`; uvicorn closes every open WebSocket with code 1012 | The client reconnects with exponential backoff and full jitter, so clients cut off together don't all reconnect at once |
+| Deploy or scale-down | New connections go to the new instance. Open WebSockets stay on the old one for about a minute (30s drain, then the shutdown), then drop without a close frame (1006). Uvicorn's 1012 close on `SIGTERM` didn't reach clients in testing | The client reconnects on any close, with exponential backoff and full jitter, so clients cut off together don't all reconnect at once |
 | Reconnect reaches another instance | The new instance has none of the old one's memory | Messages live in a Redis stream. The client sends the last stream id it saw and the server replays everything after it |
 | Message in flight during a drop | The client can't tell whether the server stored it | The client keeps every message until the server acknowledges it and resends the rest after reconnecting. The server stores each `msg_id` once |
 | Connection dies without closing | TCP can take minutes to notice | The server sends a ping after 15s of quiet. The client gives up after 45s without any message and reconnects |
 
 ## Scenarios on the page
 
-- **Simulate deploy**: the server closes the socket with 1012, as uvicorn does on `SIGTERM`.
+- **Simulate deploy**: the server closes the socket with 1012, uvicorn's close on `SIGTERM`. A real deploy ends with 1006 instead (see above); the client recovers the same way.
 - **Drop connection**: the browser closes the socket itself.
 - **Go silent**: the server keeps the socket open but stops sending, and stops acknowledging. The page reconnects after 45s and resends the unacknowledged messages; the server drops the copies.
 - **Offline for 10s**: 5 messages are published over HTTP and you send 3 while disconnected. On reconnect the 5 replay and the 3 go out.

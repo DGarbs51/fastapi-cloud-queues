@@ -65,7 +65,7 @@
     <section class="card">
       <h2>Scenarios</h2>
       <div class="scenario"><button data-run="deploy">Simulate deploy</button>
-        <p>The server closes this socket with code 1012, as uvicorn does on every open socket when Cloud sends SIGTERM during a deploy.</p></div>
+        <p>The server closes this socket with code 1012, uvicorn's close on SIGTERM. In a real Cloud deploy the old instance keeps this socket for about a minute, then it drops without a close frame (1006). The page recovers the same way from both.</p></div>
       <div class="scenario"><button data-run="drop">Drop connection</button>
         <p>The browser closes the socket itself, like a Wi-Fi switch. It reconnects and resumes after the last message it saw.</p></div>
       <div class="scenario"><button data-run="silent">Go silent</button>
@@ -147,7 +147,8 @@ function connect() {
   sock.onclose = event => {
     clearTimeout(openTimer);
     if (sock !== ws) return; // already handled by drop()
-    log(`Closed by server: code ${event.code}${event.reason ? ` (${event.reason})` : ""}`, event.code === 1012 ? "warn" : "err");
+    const reason = event.reason || (event.code === 1006 ? "dropped without a close frame" : "");
+    log(`Connection closed: code ${event.code}${reason ? ` (${reason})` : ""}`, event.code === 1012 ? "warn" : "err");
     ws = null;
     scheduleReconnect();
   };
