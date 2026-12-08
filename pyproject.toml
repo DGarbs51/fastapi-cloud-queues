@@ -1,0 +1,14 @@
+[project]
+name = "websocket-resilience"
+version = "0.0.0"
+description = "A FastAPI WebSocket that survives deploys, scale-downs and network drops on Laravel Cloud."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "redis",
+    "uvicorn[standard]",
+    "websockets>=14",
+]
+
+[tool.uv]
+package = false
